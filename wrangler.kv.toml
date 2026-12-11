@@ -2,7 +2,7 @@ workers_dev = false
 preview_urls = false
 
 routes = [
-    { pattern = "vault.iblur.me", custom_domain = true }
+    { pattern = "vault.iblur.in", custom_domain = true }
 ]
 
 name = "nodewarden"
