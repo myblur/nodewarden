@@ -1,0 +1,46 @@
+name: Sync NodeWarden upstream
+
+on:
+  schedule:
+    - cron: '0 19 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: nodewarden-upstream-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout tracking branch
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+      - name: Merge official upstream
+        shell: bash
+        run: |
+          set -euo pipefail
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git fetch https://github.com/shuaiplus/NodeWarden.git main
+          git merge --no-edit FETCH_HEAD
+          git push origin HEAD:main
+      - name: Open production update PR if upstream has new changes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch origin production
+          if git merge-base --is-ancestor HEAD origin/production; then
+            exit 0
+          fi
+          if [ "$(gh pr list --repo "$GITHUB_REPOSITORY" --base production --head main --state open --json number --jq 'length')" -eq 0 ]; then
+            gh pr create --repo "$GITHUB_REPOSITORY" --base production --head main --title 'chore: update NodeWarden upstream' --body 'Review upstream changes and Wrangler bindings, back up to R2, then merge manually. Do not enable auto-merge.'
+          fi
