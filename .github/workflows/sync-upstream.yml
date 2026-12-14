@@ -29,7 +29,8 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git fetch https://github.com/shuaiplus/NodeWarden.git main
-          git merge --no-edit FETCH_HEAD
+          git branch -f upstream-snapshot FETCH_HEAD
+          git merge --no-edit upstream-snapshot
           git push origin HEAD:main
       - name: Open production update PR if upstream has new changes
         env:
@@ -37,10 +38,12 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          git fetch origin production
-          if git merge-base --is-ancestor HEAD origin/production; then
+          git fetch origin refs/heads/production:refs/remotes/origin/production
+          if git merge-base --is-ancestor upstream-snapshot origin/production; then
+            echo 'Production already contains the official upstream commit; no update PR needed.'
             exit 0
           fi
-          if [ "$(gh pr list --repo "$GITHUB_REPOSITORY" --base production --head main --state open --json number --jq 'length')" -eq 0 ]; then
+          open_count=$(gh pr list --repo "$GITHUB_REPOSITORY" --base production --head main --state open --json number --jq 'length')
+          if [ "$open_count" -eq 0 ]; then
             gh pr create --repo "$GITHUB_REPOSITORY" --base production --head main --title 'chore: update NodeWarden upstream' --body 'Review upstream changes and Wrangler bindings, back up to R2, then merge manually. Do not enable auto-merge.'
           fi
